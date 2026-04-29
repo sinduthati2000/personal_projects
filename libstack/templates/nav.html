@@ -1,0 +1,11 @@
+<nav>
+    <div class="nav-inner">
+        <a href="/dashboard" class="logo"><span>📚</span> LibStack</a>
+        <div class="nav-links">
+            <a href="/dashboard" class="{{ 'active' if request.url.path == '/dashboard' }}">Dashboard</a>
+            <a href="/books" class="{{ 'active' if request.url.path == '/books' }}">Browse Books</a>
+            <a href="/chatbot" class="{{ 'active' if request.url.path == '/chatbot' }}">Book Advisor</a>
+            <a href="/auth/logout">Sign Out</a>
+        </div>
+    </div>
+</nav>

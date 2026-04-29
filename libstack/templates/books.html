@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Browse Books — LibStack{% endblock %}
+{% block body %}
+{% include "nav.html" %}
+
+<div class="container" style="padding-top:32px;padding-bottom:48px;">
+    <h1 style="margin-bottom:24px;">Browse the Library</h1>
+
+    <form method="GET" action="/books" class="filters">
+        <input type="text" name="q" class="search-input" placeholder="Search by title or author…" value="{{ search }}">
+        <select name="genre" onchange="this.form.submit()">
+            <option value="">All Genres</option>
+            {% for g in genres %}
+            <option value="{{ g }}" {{ 'selected' if g == selected_genre }}>{{ g }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    </form>
+
+    {% if books %}
+    <div class="book-grid">
+        {% for book in books %}
+        <div class="book-card">
+            <div class="book-card-body">
+                <h3>{{ book.title }}</h3>
+                <p class="author">{{ book.author }}</p>
+                <p class="description">{{ book.description }}</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <span class="badge badge-genre">{{ book.genre }}</span>
+                    {% if book.copies_available > 0 %}
+                    <span class="badge badge-available">{{ book.copies_available }} available</span>
+                    {% else %}
+                    <span class="badge badge-unavailable">Unavailable</span>
+                    {% endif %}
+                    {% if book.avg_rating %}
+                    <span style="font-size:.82rem;color:var(--accent);">★ {{ book.avg_rating }}/5</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="book-card-footer">
+                {% if book.copies_available > 0 %}
+                <button class="btn btn-primary btn-sm" onclick="openCheckoutModal({{ book.id }}, '{{ book.title|e }}')">
+                    Checkout
+                </button>
+                {% else %}
+                <span style="font-size:.82rem;color:var(--danger);font-weight:600;">All copies checked out</span>
+                {% endif %}
+                <span style="font-size:.8rem;color:var(--text-muted);">ISBN: {{ book.isbn }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:60px 0;color:var(--text-muted);">
+        <p style="font-size:2rem;">📭</p>
+        <p>No books found matching your criteria.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal-overlay" id="checkoutModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeCheckoutModal()">&times;</button>
+        <h2>Checkout: <span id="checkoutBookTitle"></span></h2>
+        <form id="checkoutForm">
+            <input type="hidden" id="checkoutBookId">
+            <div class="form-group">
+                <label for="libraryCard">Enter your Library Card</label>
+                <input type="text" id="libraryCard" name="library_card" placeholder="LIB-XXXXXXXXXX" value="{{ user.library_card }}" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Confirm Checkout</button>
+        </form>
+        <div id="checkoutResult" style="display:none;margin-top:16px;"></div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openCheckoutModal(bookId, title) {
+    document.getElementById('checkoutBookId').value = bookId;
+    document.getElementById('checkoutBookTitle').textContent = title;
+    document.getElementById('checkoutResult').style.display = 'none';
+    document.getElementById('checkoutForm').style.display = 'block';
+    document.getElementById('checkoutModal').classList.add('active');
+}
+function closeCheckoutModal() {
+    document.getElementById('checkoutModal').classList.remove('active');
+}
+
+document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const bookId = document.getElementById('checkoutBookId').value;
+    const formData = new FormData();
+    formData.append('library_card', document.getElementById('libraryCard').value);
+
+    const res = await fetch('/checkout/' + bookId, { method: 'POST', body: formData });
+    const data = await res.json();
+    const resultDiv = document.getElementById('checkoutResult');
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `<div class="alert ${data.success ? 'alert-success' : 'alert-error'}">${data.message}</div>`;
+    document.getElementById('checkoutForm').style.display = 'none';
+    if (data.success) {
+        setTimeout(() => location.reload(), 1500);
+    }
+});
+</script>
+{% endblock %}

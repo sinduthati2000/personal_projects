@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — LibStack{% endblock %}
+{% block body %}
+{% include "nav.html" %}
+
+<div class="container">
+    <div class="dash-header">
+        <h1>Welcome back, {{ user.full_name }}!</h1>
+        <p>Manage your checkouts, return books, and discover new reads.</p>
+        <div class="library-card-display">
+            <span class="card-icon">💳</span> {{ user.library_card }}
+        </div>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-value">{{ active_checkouts|length }}</div>
+            <div class="stat-label">Books Checked Out</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ past_checkouts|length }}</div>
+            <div class="stat-label">Books Returned</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">{{ user.ratings|length }}</div>
+            <div class="stat-label">Ratings Given</div>
+        </div>
+    </div>
+
+    <!-- Active Checkouts -->
+    {% if active_checkouts %}
+    <div class="section">
+        <h2 class="section-title">📖 Currently Checked Out</h2>
+        <div class="checkout-list">
+            {% for co in active_checkouts %}
+            <div class="checkout-card" id="checkout-{{ co.id }}">
+                <div class="book-info">
+                    <h3>{{ co.book.title }}</h3>
+                    <p>by {{ co.book.author }} &middot; Due: {{ co.due_date.strftime('%b %d, %Y') }}</p>
+                </div>
+                <button class="btn btn-success btn-sm" onclick="openReturnModal({{ co.id }}, '{{ co.book.title|e }}')">
+                    Return Book
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Past Checkouts -->
+    {% if past_checkouts %}
+    <div class="section">
+        <h2 class="section-title">📋 Recent Returns</h2>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>Returned On</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for co in past_checkouts %}
+                    <tr>
+                        <td>{{ co.book.title }}</td>
+                        <td>{{ co.book.author }}</td>
+                        <td>{{ co.return_date.strftime('%b %d, %Y') if co.return_date else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Return Modal -->
+<div class="modal-overlay" id="returnModal">
+    <div class="modal">
+        <button class="modal-close" onclick="closeReturnModal()">&times;</button>
+        <h2>Return: <span id="returnBookTitle"></span></h2>
+        <form id="returnForm">
+            <input type="hidden" id="returnCheckoutId">
+            <p style="font-size:.9rem;color:var(--text-muted);margin-bottom:16px;">
+                Rate your experience (optional):
+            </p>
+            <div class="star-rating">
+                <input type="radio" id="star5" name="rating" value="5"><label for="star5">★</label>
+                <input type="radio" id="star4" name="rating" value="4"><label for="star4">★</label>
+                <input type="radio" id="star3" name="rating" value="3"><label for="star3">★</label>
+                <input type="radio" id="star2" name="rating" value="2"><label for="star2">★</label>
+                <input type="radio" id="star1" name="rating" value="1"><label for="star1">★</label>
+            </div>
+            <div class="form-group">
+                <label for="comment">Comments (optional)</label>
+                <textarea id="comment" name="comment" rows="3" placeholder="What did you think of the book?"></textarea>
+            </div>
+            <button type="submit" class="btn btn-success btn-block">Confirm Return</button>
+        </form>
+        <div id="returnResult" style="display:none;margin-top:16px;"></div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openReturnModal(checkoutId, title) {
+    document.getElementById('returnCheckoutId').value = checkoutId;
+    document.getElementById('returnBookTitle').textContent = title;
+    document.getElementById('returnResult').style.display = 'none';
+    document.getElementById('returnForm').style.display = 'block';
+    document.getElementById('returnModal').classList.add('active');
+}
+function closeReturnModal() {
+    document.getElementById('returnModal').classList.remove('active');
+}
+
+document.getElementById('returnForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('returnCheckoutId').value;
+    const formData = new FormData();
+    const ratingEl = document.querySelector('input[name="rating"]:checked');
+    if (ratingEl) formData.append('rating', ratingEl.value);
+    const comment = document.getElementById('comment').value;
+    if (comment) formData.append('comment', comment);
+
+    const res = await fetch('/return/' + id, { method: 'POST', body: formData });
+    const data = await res.json();
+    const resultDiv = document.getElementById('returnResult');
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `<div class="alert ${data.success ? 'alert-success' : 'alert-error'}">${data.message}</div>`;
+    document.getElementById('returnForm').style.display = 'none';
+    if (data.success) {
+        document.getElementById('checkout-' + id).style.opacity = '0.4';
+        setTimeout(() => location.reload(), 1500);
+    }
+});
+</script>
+{% endblock %}

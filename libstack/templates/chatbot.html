@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Book Advisor — LibStack{% endblock %}
+{% block body %}
+{% include "nav.html" %}
+
+<div class="container chat-container">
+    <h1 style="margin-bottom:8px;">Book Advisor</h1>
+    <p style="color:var(--text-muted);margin-bottom:24px;">
+        Tell me what you're in the mood for and I'll recommend books from our library based on your reading history and community ratings.
+    </p>
+
+    <div class="chat-messages" id="chatMessages">
+        <div class="chat-bubble bot">
+            Hello, {{ user.full_name }}! I'm your LibStack reading assistant.
+            Tell me what kind of books you enjoy — a genre, a mood, or just say
+            "recommend something" and I'll pick based on your reading history!
+        </div>
+    </div>
+
+    <form class="chat-input-row" id="chatForm">
+        <input type="text" id="chatInput" placeholder="e.g. 'I love sci-fi' or 'recommend something scary'" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Send</button>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chatMessages = document.getElementById('chatMessages');
+const chatForm = document.getElementById('chatForm');
+const chatInput = document.getElementById('chatInput');
+
+function addBubble(text, isUser) {
+    const div = document.createElement('div');
+    div.className = 'chat-bubble ' + (isUser ? 'user' : 'bot');
+    div.textContent = text;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+chatForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = chatInput.value.trim();
+    if (!msg) return;
+    addBubble(msg, true);
+    chatInput.value = '';
+
+    const formData = new FormData();
+    formData.append('message', msg);
+
+    try {
+        const res = await fetch('/api/chat', { method: 'POST', body: formData });
+        const data = await res.json();
+        addBubble(data.reply, false);
+    } catch {
+        addBubble('Sorry, something went wrong. Please try again.', false);
+    }
+});
+</script>
+{% endblock %}
